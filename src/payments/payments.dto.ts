@@ -91,6 +91,10 @@ export class FeeDTO {
   @Transform(({ value }) => new Date(value))
   @IsDate()
   endAt!: Date;
+
+  @IsOptional()
+  @IsBoolean()
+  appliesScholarship?: boolean;
 }
 
 export class UpdateFeeDTO {
@@ -111,6 +115,10 @@ export class UpdateFeeDTO {
   @Transform(({ value }) => new Date(value))
   @IsDate()
   endAt?: Date;
+
+  @IsOptional()
+  @IsBoolean()
+  appliesScholarship?: boolean;
 }
 
 // STUDENT FEE ITEM (for multi-student multi-fee payments)

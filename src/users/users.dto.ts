@@ -142,8 +142,12 @@ export class UpdateRepresentativeDTO extends PersonDTO {
 //////////////////////////////////////////////////
 export class EmployeeDTO extends UserDTO {
   @IsOptional()
+  @IsString()
+  type?: string;
+
+  @IsOptional()
   @IsNumber()
-  baseHourRate?: number;
+  salary?: number;
 
   @Transform(({ value }) => new Date(value))
   @IsDate()

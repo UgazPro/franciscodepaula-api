@@ -19,6 +19,9 @@ import { SchoolsModule } from './schools/schools.module';
 import { GradeAdjustmentModule } from './grade-adjustment/grade-adjustment.module';
 import { ScheduleModule as NestScheduleModule } from '@nestjs/schedule';
 import { ScheduleModule } from './schedule/schedule.module';
+import { ScheduleConfigModule } from './schedule-config/schedule-config.module';
+import { ScholarshipsModule } from './scholarships/scholarships.module';
+import { PayrollModule } from './payroll/payroll.module';
 
 @Module({
   imports: [
@@ -41,6 +44,9 @@ import { ScheduleModule } from './schedule/schedule.module';
     SchoolsModule,
     GradeAdjustmentModule,
     ScheduleModule,
+    ScheduleConfigModule,
+    ScholarshipsModule,
+    PayrollModule,
   ],
   controllers: [AppController],
   providers: [AppService, PrismaService, JwtService],

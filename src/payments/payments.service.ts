@@ -291,6 +291,9 @@ export class PaymentsService {
               },
             },
           },
+          studentScholarships: {
+            where: { status: true },
+          },
         },
         orderBy: { id: 'asc' },
       });
@@ -310,18 +313,26 @@ export class PaymentsService {
             const studentFee = student.studentFees.find((sf) => sf.feeId === feeId);
             if (!studentFee) return true;
             const totalPaid = studentFee.payments.reduce((sum, p) => sum + Number(p.amount), 0);
-            // Find the fee value from enrollments
             for (const enrollment of student.enrollments) {
               const fee = enrollment.schoolYear.fees.find((f) => f.id === feeId);
-              if (fee && totalPaid < Number(fee.value)) return true;
+              if (!fee) continue;
+              let feeValue = Number(fee.value);
+              if (fee.appliesScholarship) {
+                const scholarship = student.studentScholarships.find(
+                  (s) => s.schoolYearId === enrollment.schoolYearId && s.status,
+                );
+                if (scholarship && new Date(fee.startAt) >= new Date(scholarship.startDate)) {
+                  feeValue = Math.max(0, feeValue - Number(scholarship.amount));
+                }
+              }
+              if (totalPaid < feeValue) return true;
             }
           }
 
           return false;
         })
         .map((student) => {
-          // Calculate debts per fee
-          const debts: { feeId: number; feeName: string; totalValue: number; paidAmount: number; pending: number; schoolYearName?: string }[] = [];
+          const debts: { feeId: number; feeName: string; totalValue: number; paidAmount: number; pending: number; schoolYearName?: string; scholarshipDiscount: number }[] = [];
           const seenFeeIds = new Set<number>();
 
           for (const enrollment of student.enrollments) {
@@ -333,7 +344,18 @@ export class PaymentsService {
               const paidAmount = studentFee
                 ? studentFee.payments.reduce((sum, p) => sum + Number(p.amount), 0)
                 : 0;
-              const totalValue = Number(fee.value);
+
+              let scholarshipDiscount = 0;
+              if (fee.appliesScholarship) {
+                const scholarship = student.studentScholarships.find(
+                  (s) => s.schoolYearId === enrollment.schoolYearId && s.status,
+                );
+                if (scholarship && new Date(fee.startAt) >= new Date(scholarship.startDate)) {
+                  scholarshipDiscount = Number(scholarship.amount);
+                }
+              }
+
+              const totalValue = Math.max(0, Number(fee.value) - scholarshipDiscount);
               const pending = totalValue - paidAmount;
 
               if (pending > 0) {
@@ -344,6 +366,7 @@ export class PaymentsService {
                   paidAmount,
                   pending,
                   schoolYearName: enrollment.schoolYear.name,
+                  scholarshipDiscount,
                 });
               }
             }
@@ -473,7 +496,20 @@ export class PaymentsService {
       });
 
       const sum = Number(totalPaid._sum.amount ?? 0);
-      if (sum >= Number(feeInfo.value)) {
+      let threshold = Number(feeInfo.value);
+      if (feeInfo.appliesScholarship) {
+        const scholarship = await tx.studentScholarship.findFirst({
+          where: {
+            studentId: item.studentId,
+            schoolYearId: feeInfo.schoolYearId,
+            status: true,
+          },
+        });
+        if (scholarship && scholarship.status && new Date(feeInfo.startAt) >= new Date(scholarship.startDate)) {
+          threshold = Math.max(0, threshold - Number(scholarship.amount));
+        }
+      }
+      if (sum >= threshold) {
         await tx.studentFee.update({
           where: { id: studentFee.id },
           data: { status: true },
@@ -710,6 +746,7 @@ export class PaymentsService {
           createdAt: data.createdAt ?? new Date(),
           startAt: data.startAt,
           endAt: data.endAt,
+          appliesScholarship: data.appliesScholarship ?? false,
         },
       });
       return { success: true, message: 'Concepto de pago creado exitosamente', data: fee };
@@ -747,6 +784,7 @@ export class PaymentsService {
           ...(data.value !== undefined && { value: data.value }),
           ...(data.startAt !== undefined && { startAt: data.startAt }),
           ...(data.endAt !== undefined && { endAt: data.endAt }),
+          ...(data.appliesScholarship !== undefined && { appliesScholarship: data.appliesScholarship }),
         },
       });
       return { success: true, message: 'Concepto de pago actualizado exitosamente', data: fee };

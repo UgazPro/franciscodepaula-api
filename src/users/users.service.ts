@@ -1010,7 +1010,8 @@ export class UsersService {
         const employee = await tx.employee.create({
           data: {
             userId: user.id,
-            baseHourRate: data.baseHourRate,
+            type: data.type,
+            salary: data.salary,
             hireDate: data.hireDate,
           },
         });
@@ -1070,7 +1071,8 @@ export class UsersService {
           await tx.employee.update({
             where: { id: user.employee.id },
             data: {
-              baseHourRate: data.baseHourRate,
+              type: data.type,
+              salary: data.salary,
               hireDate: data.hireDate,
             },
           });

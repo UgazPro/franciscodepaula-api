@@ -201,7 +201,7 @@ export class GradesReviewService {
                 );
                 if (grade?.score != null) {
                   studentWeighted +=
-                    (grade.score * Number(ev.percentage)) / totalPercentage;
+                    (Number(grade.score) * Number(ev.percentage)) / totalPercentage;
                   studentTotalPct += Number(ev.percentage);
                 }
               }
@@ -412,7 +412,7 @@ export class GradesReviewService {
           topic: evInfo?.topic ?? '',
           percentage: evInfo?.percentage ?? 0,
           evaluationType: evInfo?.evaluationType ?? '',
-          score: gr.score,
+          score: gr.score != null ? Number(gr.score) : null,
         });
       }
 

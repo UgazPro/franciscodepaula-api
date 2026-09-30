@@ -3,21 +3,18 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { CreateScheduleDTO } from './schedule.dto';
 import { badResponse } from '@/utilities/base.dto';
 
+// Recess is fixed per year level: which slot ID is recess for each highSchoolLevelId
+const RECESS_BY_LEVEL: Record<number, number> = {
+  1: 3, // 1er Año: slot 3 (08:20-09:00)
+  2: 3, // 2do Año: slot 3 (08:20-09:00)
+  3: 5, // 3er Año: slot 5 (09:40-10:20)
+  4: 5, // 4to Año: slot 5 (09:40-10:20)
+  5: 5, // 5to Año: slot 5 (09:40-10:20)
+};
+
 @Injectable()
 export class ScheduleService {
   constructor(private prisma: PrismaService) {}
-
-  async getClassHours() {
-    try {
-      const hours = await this.prisma.classHour.findMany({
-        orderBy: { block: 'asc' },
-      });
-      return { success: true, message: 'OK', data: hours };
-    } catch (error) {
-      badResponse.message = String(error);
-      return badResponse;
-    }
-  }
 
   async getTeacherSchedule(teacherId: number) {
     try {
@@ -33,17 +30,16 @@ export class ScheduleService {
         include: {
           levelSubject: { include: { subject: true, highSchoolLevel: true } },
           section: { include: { highSchoolLevel: true } },
-          teachingGroupSchedules: {
-            include: {
-              scheduleSlot: {
-                include: { classHour: true },
-              },
-            },
-          },
+          teachingGroupSchedules: true,
         },
       });
 
-      const schedules = teachingGroups.flatMap((tg) =>
+      const schedules: Array<{
+        id: number; teachingGroupId: number | null; subject: string; subjectCode: string | null;
+        level: string | null; section: string | null; groupName: string | null;
+        isSpecialGroup: boolean; teacherName?: string; dayOfWeek: number; hour: number;
+        order: number; classroom: string | null; isRecess: boolean;
+      }> = teachingGroups.flatMap((tg) =>
         tg.teachingGroupSchedules.map((tgs) => ({
           id: tgs.id,
           teachingGroupId: tg.id,
@@ -53,14 +49,43 @@ export class ScheduleService {
           section: tg.section ? tg.section.section : null,
           groupName: tg.groupName,
           isSpecialGroup: tg.isSpecialGroup,
-          slotId: tgs.scheduleSlot.id,
-          dayOfWeek: tgs.scheduleSlot.dayOfWeek,
-          block: tgs.scheduleSlot.classHour.block,
-          startTime: tgs.scheduleSlot.classHour.startTime,
-          endTime: tgs.scheduleSlot.classHour.endTime,
+          dayOfWeek: tgs.dayOfWeek,
+          hour: tgs.hour,
+          order: tgs.order,
           classroom: tgs.classroom,
+          isRecess: false,
         })),
       );
+
+      // Include automatic recess entries per year level the teacher teaches
+      const yearLevels = new Map<number, string>();
+      for (const tg of teachingGroups) {
+        if (tg.section) {
+          yearLevels.set(tg.section.highSchoolLevel.id, tg.section.highSchoolLevel.level);
+        }
+      }
+      for (const [levelId, levelName] of yearLevels) {
+        const recessSlot = RECESS_BY_LEVEL[levelId];
+        if (recessSlot) {
+          for (const day of [1, 2, 3, 4, 5]) {
+            schedules.push({
+              id: -(levelId * 10 + day),
+              teachingGroupId: null,
+              subject: 'Receso',
+              subjectCode: 'REC',
+              level: levelName,
+              section: null,
+              groupName: null,
+              isSpecialGroup: false,
+              dayOfWeek: day,
+              hour: recessSlot,
+              order: 1,
+              classroom: null,
+              isRecess: true,
+            });
+          }
+        }
+      }
 
       return { success: true, message: 'OK', data: schedules };
     } catch (error) {
@@ -83,17 +108,16 @@ export class ScheduleService {
         include: {
           levelSubject: { include: { subject: true, highSchoolLevel: true } },
           employee: { include: { user: { include: { person: true } } } },
-          teachingGroupSchedules: {
-            include: {
-              scheduleSlot: {
-                include: { classHour: true },
-              },
-            },
-          },
+          teachingGroupSchedules: true,
         },
       });
 
-      const schedules = teachingGroups.flatMap((tg) =>
+      const schedules: Array<{
+        id: number; teachingGroupId: number | null; subject: string; subjectCode: string | null;
+        teacherName: string | null; level: string | null; groupName: string | null;
+        isSpecialGroup: boolean; dayOfWeek: number; hour: number; order: number;
+        classroom: string | null; isRecess: boolean;
+      }> = teachingGroups.flatMap((tg) =>
         tg.teachingGroupSchedules.map((tgs) => ({
           id: tgs.id,
           teachingGroupId: tg.id,
@@ -105,14 +129,40 @@ export class ScheduleService {
           level: tg.levelSubject.highSchoolLevel.level,
           groupName: tg.groupName,
           isSpecialGroup: tg.isSpecialGroup,
-          slotId: tgs.scheduleSlot.id,
-          dayOfWeek: tgs.scheduleSlot.dayOfWeek,
-          block: tgs.scheduleSlot.classHour.block,
-          startTime: tgs.scheduleSlot.classHour.startTime,
-          endTime: tgs.scheduleSlot.classHour.endTime,
+          dayOfWeek: tgs.dayOfWeek,
+          hour: tgs.hour,
+          order: tgs.order,
           classroom: tgs.classroom,
+          isRecess: false,
         })),
       );
+
+      // Include automatic recess entries based on section's year level
+      const section = await this.prisma.section.findUnique({
+        where: { id: sectionId },
+      });
+      if (section) {
+        const recessSlot = RECESS_BY_LEVEL[section.highSchoolLevelId];
+        if (recessSlot) {
+          for (const day of [1, 2, 3, 4, 5]) {
+            schedules.push({
+              id: -(section.highSchoolLevelId * 10 + day),
+              teachingGroupId: null,
+              subject: 'Receso',
+              subjectCode: 'REC',
+              teacherName: null,
+              level: null,
+              groupName: null,
+              isSpecialGroup: false,
+              dayOfWeek: day,
+              hour: recessSlot,
+              order: 1,
+              classroom: null,
+              isRecess: true,
+            });
+          }
+        }
+      }
 
       return { success: true, message: 'OK', data: schedules };
     } catch (error) {
@@ -123,16 +173,15 @@ export class ScheduleService {
 
   async assignSchedule(data: CreateScheduleDTO) {
     try {
+      if (!data.teachingGroupId) {
+        return { success: false, message: 'teachingGroupId es requerido', data: null };
+      }
+
       const existing = await this.prisma.teachingGroupSchedule.findUnique({
-        where: {
-          teachingGroupId_scheduleSlotId: {
-            teachingGroupId: data.teachingGroupId,
-            scheduleSlotId: data.scheduleSlotId,
-          },
-        },
+        where: { teachingGroupId: data.teachingGroupId },
       });
       if (existing) {
-        return { success: false, message: 'Este grupo ya tiene asignado este horario', data: null };
+        return { success: false, message: 'Este grupo ya tiene asignado un horario', data: null };
       }
 
       const tg = await this.prisma.teachingGroup.findUnique({
@@ -146,16 +195,24 @@ export class ScheduleService {
         return { success: false, message: 'Grupo de enseñanza no encontrado', data: null };
       }
 
-      const slot = await this.prisma.scheduleSlot.findUnique({
-        where: { id: data.scheduleSlotId },
-      });
-      if (!slot) {
-        return { success: false, message: 'Slot de horario no encontrado', data: null };
+      // Recess validation: block if section's year level has recess at this slot
+      if (tg.sectionId) {
+        const section = await this.prisma.section.findUnique({
+          where: { id: tg.sectionId },
+        });
+        if (section) {
+          const recessSlot = RECESS_BY_LEVEL[section.highSchoolLevelId];
+          if (recessSlot && data.hour === recessSlot) {
+            return { success: false, message: 'Este horario es de receso para este año', data: null };
+          }
+        }
       }
 
+      // Teacher conflict check (teacher cannot teach 2 groups at same time)
       const conflictingTeacherSchedule = await this.prisma.teachingGroupSchedule.findFirst({
         where: {
-          scheduleSlotId: data.scheduleSlotId,
+          dayOfWeek: data.dayOfWeek,
+          hour: data.hour,
           teachingGroup: {
             teacherId: tg.teacherId,
             id: { not: data.teachingGroupId },
@@ -167,10 +224,12 @@ export class ScheduleService {
         return { success: false, message: 'El docente ya tiene otro grupo asignado en este horario', data: null };
       }
 
+      // Section conflict check — no split class allowed
       if (tg.sectionId) {
         const conflictingSectionSchedule = await this.prisma.teachingGroupSchedule.findFirst({
           where: {
-            scheduleSlotId: data.scheduleSlotId,
+            dayOfWeek: data.dayOfWeek,
+            hour: data.hour,
             teachingGroup: {
               sectionId: tg.sectionId,
               id: { not: data.teachingGroupId },
@@ -186,11 +245,12 @@ export class ScheduleService {
       const schedule = await this.prisma.teachingGroupSchedule.create({
         data: {
           teachingGroupId: data.teachingGroupId,
-          scheduleSlotId: data.scheduleSlotId,
           classroom: data.classroom,
+          dayOfWeek: data.dayOfWeek,
+          hour: data.hour,
+          order: data.order,
         },
         include: {
-          scheduleSlot: { include: { classHour: true } },
           teachingGroup: {
             include: {
               levelSubject: { include: { subject: true } },
@@ -242,13 +302,7 @@ export class ScheduleService {
         include: {
           levelSubject: { include: { subject: true, highSchoolLevel: true } },
           employee: { include: { user: { include: { person: true } } } },
-          teachingGroupSchedules: {
-            include: {
-              scheduleSlot: {
-                include: { classHour: true },
-              },
-            },
-          },
+          teachingGroupSchedules: true,
         },
       });
 
@@ -264,12 +318,11 @@ export class ScheduleService {
           level: tg.levelSubject.highSchoolLevel.level,
           groupName: tg.groupName,
           isSpecialGroup: tg.isSpecialGroup,
-          slotId: tgs.scheduleSlot.id,
-          dayOfWeek: tgs.scheduleSlot.dayOfWeek,
-          block: tgs.scheduleSlot.classHour.block,
-          startTime: tgs.scheduleSlot.classHour.startTime,
-          endTime: tgs.scheduleSlot.classHour.endTime,
+          dayOfWeek: tgs.dayOfWeek,
+          hour: tgs.hour,
+          order: tgs.order,
           classroom: tgs.classroom,
+          isRecess: false,
         })),
       );
 
@@ -280,7 +333,7 @@ export class ScheduleService {
     }
   }
 
-  async assignCRPSchedule(groupName: string, scheduleSlotId: number, classroom?: string) {
+  async assignCRPSchedule(groupName: string, dayOfWeek: number, hour: number, order: number, classroom?: string) {
     try {
       const activeSchoolYear = await this.prisma.schoolYear.findFirst({
         where: { isActive: true },
@@ -302,23 +355,11 @@ export class ScheduleService {
         return { success: false, message: 'No se encontraron grupos para este CRP', data: null };
       }
 
-      const slot = await this.prisma.scheduleSlot.findUnique({
-        where: { id: scheduleSlotId },
-      });
-      if (!slot) {
-        return { success: false, message: 'Slot de horario no encontrado', data: null };
-      }
-
       const results: { teachingGroupId: number; success: boolean; message: string }[] = [];
 
       for (const tg of teachingGroups) {
         const existing = await this.prisma.teachingGroupSchedule.findUnique({
-          where: {
-            teachingGroupId_scheduleSlotId: {
-              teachingGroupId: tg.id,
-              scheduleSlotId,
-            },
-          },
+          where: { teachingGroupId: tg.id },
         });
         if (existing) {
           results.push({ teachingGroupId: tg.id, success: false, message: 'Ya tiene este horario' });
@@ -327,7 +368,8 @@ export class ScheduleService {
 
         const conflictingTeacher = await this.prisma.teachingGroupSchedule.findFirst({
           where: {
-            scheduleSlotId,
+            dayOfWeek,
+            hour,
             teachingGroup: {
               teacherId: tg.teacherId,
               id: { not: tg.id },
@@ -343,8 +385,10 @@ export class ScheduleService {
         await this.prisma.teachingGroupSchedule.create({
           data: {
             teachingGroupId: tg.id,
-            scheduleSlotId,
             classroom,
+            dayOfWeek,
+            hour,
+            order,
           },
         });
         results.push({ teachingGroupId: tg.id, success: true, message: 'Asignado' });
@@ -388,13 +432,7 @@ export class ScheduleService {
         include: {
           levelSubject: { include: { subject: true, highSchoolLevel: true } },
           employee: { include: { user: { include: { person: true } } } },
-          teachingGroupSchedules: {
-            include: {
-              scheduleSlot: {
-                include: { classHour: true },
-              },
-            },
-          },
+          teachingGroupSchedules: true,
         },
       });
 
@@ -410,12 +448,11 @@ export class ScheduleService {
           level: tg.levelSubject.highSchoolLevel.level,
           groupName: tg.groupName,
           isSpecialGroup: tg.isSpecialGroup,
-          slotId: tgs.scheduleSlot.id,
-          dayOfWeek: tgs.scheduleSlot.dayOfWeek,
-          block: tgs.scheduleSlot.classHour.block,
-          startTime: tgs.scheduleSlot.classHour.startTime,
-          endTime: tgs.scheduleSlot.classHour.endTime,
+          dayOfWeek: tgs.dayOfWeek,
+          hour: tgs.hour,
+          order: tgs.order,
           classroom: tgs.classroom,
+          isRecess: false,
         })),
       );
 
@@ -426,7 +463,7 @@ export class ScheduleService {
     }
   }
 
-  async assignAllCRPSchedule(scheduleSlotId: number, classroom?: string) {
+  async assignAllCRPSchedule(dayOfWeek: number, hour: number, order: number, classroom?: string) {
     try {
       const activeSchoolYear = await this.prisma.schoolYear.findFirst({
         where: { isActive: true },
@@ -438,6 +475,7 @@ export class ScheduleService {
       const teachingGroups = await this.prisma.teachingGroup.findMany({
         where: {
           isSpecialGroup: true,
+          sectionId: null,
           schoolYearId: activeSchoolYear.id,
           status: true,
         },
@@ -447,23 +485,11 @@ export class ScheduleService {
         return { success: false, message: 'No se encontraron CRPs activos', data: null };
       }
 
-      const slot = await this.prisma.scheduleSlot.findUnique({
-        where: { id: scheduleSlotId },
-      });
-      if (!slot) {
-        return { success: false, message: 'Slot de horario no encontrado', data: null };
-      }
-
       const results: { teachingGroupId: number; groupName: string; success: boolean; message: string }[] = [];
 
       for (const tg of teachingGroups) {
         const existing = await this.prisma.teachingGroupSchedule.findUnique({
-          where: {
-            teachingGroupId_scheduleSlotId: {
-              teachingGroupId: tg.id,
-              scheduleSlotId,
-            },
-          },
+          where: { teachingGroupId: tg.id },
         });
         if (existing) {
           results.push({ teachingGroupId: tg.id, groupName: tg.groupName ?? '', success: false, message: 'Ya tiene este horario' });
@@ -472,7 +498,8 @@ export class ScheduleService {
 
         const conflictingTeacher = await this.prisma.teachingGroupSchedule.findFirst({
           where: {
-            scheduleSlotId,
+            dayOfWeek,
+            hour,
             teachingGroup: {
               teacherId: tg.teacherId,
               id: { not: tg.id },
@@ -488,8 +515,10 @@ export class ScheduleService {
         await this.prisma.teachingGroupSchedule.create({
           data: {
             teachingGroupId: tg.id,
-            scheduleSlotId,
             classroom,
+            dayOfWeek,
+            hour,
+            order,
           },
         });
         results.push({ teachingGroupId: tg.id, groupName: tg.groupName ?? '', success: true, message: 'Asignado' });
@@ -503,7 +532,7 @@ export class ScheduleService {
       }
 
       return {
-        success: true,
+        success: allAssigned,
         message: allAssigned
           ? 'Todos los CRPs asignados al horario'
           : 'CRPs asignados parcialmente (algunos tenían conflictos)',

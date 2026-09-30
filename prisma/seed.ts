@@ -84,14 +84,14 @@ async function main() {
   console.log('Limpiando datos existentes...');
   const tables = [
     'SchoolStudentHistory', 'StudentFailedSubjectAttempt', 'StudentFailedSubject', 'School',
-    'PayrollAdjustment', 'PayrollRecord', 'EmployeeWorkHour', 'PayrollPeriod',
-    'StudentFeePayment', 'StudentFee', 'Payment', 'Exchange', 'PaymentType', 'PaymentMethod', 'Fee',
+    'StudentScholarship', 'PayrollAdjustment', 'PayrollRecord', 'TeacherHourCost', 'PayrollPeriod',
+    'EmployeeAttendance', 'StudentFeePayment', 'StudentFee', 'Payment', 'Exchange', 'PaymentType', 'PaymentMethod', 'Fee',
     'GradeRecord', 'Evaluation', 'EvaluationType', 'StudentTeachingGroup', 'TeachingGroup', 'LevelSubject', 'Subject',
     'StudentEnrollment', 'Section', 'Period', 'SchoolYear',
     'HighSchoolLevel', 'StudentRepresentative', 'Employee', 'Representative',
     'UserRole', 'Student', 'User', 'Person', 'Role',
     'Parish', 'Municipality', 'State', 'Country',
-    'TeachingGroupSchedule', 'ScheduleSlot', 'ClassHour',
+    'TeachingGroupSchedule', 'ScheduleTimeSlot',
   ];
   for (const table of tables) {
     await prisma.$executeRawUnsafe(`TRUNCATE TABLE "${table}" RESTART IDENTITY CASCADE;`);
@@ -505,33 +505,36 @@ async function main() {
   }
 
   // ── 8. EMPLOYEES ──
+  // type: 'fijo' = administrativo (salary in USD), 'variado' = docente (paid per hour)
   await prisma.employee.createMany({
     data: [
-      { userId: 2, baseHourRate: 0, hireDate: new Date('2020-01-15') },
-      { userId: 3, baseHourRate: 0, hireDate: new Date('2021-03-01') },
-      { userId: 4, baseHourRate: 0, hireDate: new Date('2022-06-01') },
-      { userId: 5, baseHourRate: 0, hireDate: new Date('2023-09-01') },
-      // Named docentes (150-169)
-      { userId: 150, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 151, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 152, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 153, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 154, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 155, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 156, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 157, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 158, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 159, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 160, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 161, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 162, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 163, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 164, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 165, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 166, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 167, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 168, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
-      { userId: 169, baseHourRate: 12.5, hireDate: new Date('2024-09-01') },
+      // Admin employees (fijo — salary/2 per quincena in VES)
+      { userId: 2, type: 'fijo', salary: 1200, hireDate: new Date('2020-01-15') },
+      { userId: 3, type: 'fijo', salary: 900, hireDate: new Date('2021-03-01') },
+      { userId: 4, type: 'fijo', salary: 800, hireDate: new Date('2022-06-01') },
+      { userId: 5, type: 'fijo', salary: 700, hireDate: new Date('2023-09-01') },
+      { userId: 7, type: 'fijo', salary: 600, hireDate: new Date('2023-01-15') },
+      // Named docentes (variado — no salary, paid by hour via TeacherHourCost)
+      { userId: 150, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 151, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 152, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 153, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 154, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 155, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 156, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 157, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 158, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 159, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 160, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 161, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 162, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 163, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 164, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 165, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 166, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 167, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 168, type: 'variado', hireDate: new Date('2024-09-01') },
+      { userId: 169, type: 'variado', hireDate: new Date('2024-09-01') },
     ],
   });
   console.log('Empleados creados.');
@@ -1062,19 +1065,19 @@ async function main() {
   // Fee 1: Inscripción $60 (01/07/2026 - 30/06/2027)
   // Fees 2-13: Monthly $90 each (Sep 2026 - Aug 2027)
   const feeDefinitions = [
-    { name: 'Inscripción', value: 60, startAt: new Date('2026-07-01'), endAt: new Date('2027-06-30') },
-    { name: 'Septiembre', value: 90, startAt: new Date('2026-09-01'), endAt: new Date('2026-09-30') },
-    { name: 'Octubre', value: 90, startAt: new Date('2026-10-01'), endAt: new Date('2026-10-31') },
-    { name: 'Noviembre', value: 90, startAt: new Date('2026-11-01'), endAt: new Date('2026-11-30') },
-    { name: 'Diciembre', value: 90, startAt: new Date('2026-12-01'), endAt: new Date('2026-12-31') },
-    { name: 'Enero', value: 90, startAt: new Date('2027-01-01'), endAt: new Date('2027-01-31') },
-    { name: 'Febrero', value: 90, startAt: new Date('2027-02-01'), endAt: new Date('2027-02-28') },
-    { name: 'Marzo', value: 90, startAt: new Date('2027-03-01'), endAt: new Date('2027-03-31') },
-    { name: 'Abril', value: 90, startAt: new Date('2027-04-01'), endAt: new Date('2027-04-30') },
-    { name: 'Mayo', value: 90, startAt: new Date('2027-05-01'), endAt: new Date('2027-05-31') },
-    { name: 'Junio', value: 90, startAt: new Date('2027-06-01'), endAt: new Date('2027-06-30') },
-    { name: 'Julio', value: 90, startAt: new Date('2027-07-01'), endAt: new Date('2027-07-31') },
-    { name: 'Agosto', value: 90, startAt: new Date('2027-08-01'), endAt: new Date('2027-08-31') },
+    { name: 'Inscripción', value: 60, startAt: new Date('2026-07-01'), endAt: new Date('2027-06-30'), appliesScholarship: false },
+    { name: 'Septiembre', value: 90, startAt: new Date('2026-09-01'), endAt: new Date('2026-09-30'), appliesScholarship: false },
+    { name: 'Octubre', value: 90, startAt: new Date('2026-10-01'), endAt: new Date('2026-10-31'), appliesScholarship: true },
+    { name: 'Noviembre', value: 90, startAt: new Date('2026-11-01'), endAt: new Date('2026-11-30'), appliesScholarship: true },
+    { name: 'Diciembre', value: 90, startAt: new Date('2026-12-01'), endAt: new Date('2026-12-31'), appliesScholarship: false },
+    { name: 'Enero', value: 90, startAt: new Date('2027-01-01'), endAt: new Date('2027-01-31'), appliesScholarship: true },
+    { name: 'Febrero', value: 90, startAt: new Date('2027-02-01'), endAt: new Date('2027-02-28'), appliesScholarship: true },
+    { name: 'Marzo', value: 90, startAt: new Date('2027-03-01'), endAt: new Date('2027-03-31'), appliesScholarship: true },
+    { name: 'Abril', value: 90, startAt: new Date('2027-04-01'), endAt: new Date('2027-04-30'), appliesScholarship: true },
+    { name: 'Mayo', value: 90, startAt: new Date('2027-05-01'), endAt: new Date('2027-05-31'), appliesScholarship: true },
+    { name: 'Junio', value: 90, startAt: new Date('2027-06-01'), endAt: new Date('2027-06-30'), appliesScholarship: true },
+    { name: 'Julio', value: 90, startAt: new Date('2027-07-01'), endAt: new Date('2027-07-31'), appliesScholarship: true },
+    { name: 'Agosto', value: 90, startAt: new Date('2027-08-01'), endAt: new Date('2027-08-31'), appliesScholarship: false },
   ];
 
   const feesData = feeDefinitions.map((f, i) => ({
@@ -1085,6 +1088,7 @@ async function main() {
     createdAt: new Date('2026-07-01'),
     startAt: f.startAt,
     endAt: f.endAt,
+    appliesScholarship: f.appliesScholarship,
   }));
   await prisma.fee.createMany({ data: feesData });
   console.log('Aranceles creados.');
@@ -1094,18 +1098,20 @@ async function main() {
   // ── 18. PAYMENT TYPES & METHODS ──
   await prisma.paymentType.createMany({
     data: [
-      { id: 1, type: 'Pago móvil', currency: 'VES' as $Enums.Currency },
-      { id: 2, type: 'Transferencia', currency: 'VES' as $Enums.Currency },
+      { id: 1, type: 'Pago Móvil', currency: 'VES' as $Enums.Currency },
+      { id: 2, type: 'Efectivo', currency: 'VES' as $Enums.Currency },
       { id: 3, type: 'Zelle', currency: 'USD' as $Enums.Currency },
-      { id: 4, type: 'Efectivo', currency: 'VES' as $Enums.Currency },
+      { id: 4, type: 'Efectivo', currency: 'USD' as $Enums.Currency },
+      { id: 5, type: 'Transferencia', currency: 'VES' as $Enums.Currency },
     ],
   });
   await prisma.paymentMethod.createMany({
     data: [
-      { id: 1, paymentTypeId: 1, active: true },
-      { id: 2, paymentTypeId: 2, active: true },
-      { id: 3, paymentTypeId: 3, active: true },
-      { id: 4, paymentTypeId: 4, active: true },
+      { id: 1, paymentTypeId: 1, bank: 'Banco de Venezuela', identification: 'V-12345678', phone: '0412-1111111', owner: 'Luisangel Ugaz', active: true },
+      { id: 2, paymentTypeId: 2, owner: 'Colegio Francisco de Paula', active: true },
+      { id: 3, paymentTypeId: 3, email: 'colegiofp@gmail.com', owner: 'Colegio Francisco de Paula', active: true },
+      { id: 4, paymentTypeId: 4, owner: 'Colegio Francisco de Paula', active: true },
+      { id: 5, paymentTypeId: 5, bank: 'Banco Mercantil', accountNumber: '0134-0000-00-0000000000', owner: 'Colegio Francisco de Paula', active: true },
     ],
   });
   console.log('Tipos y métodos de pago creados.');
@@ -1360,32 +1366,101 @@ async function main() {
     console.log(`Historial escolar creado (${historyData.length} registros).`);
   }
 
-  // ── 23. CLASS HOURS ──
-  await prisma.classHour.createMany({
-    data: [
-      { id: 1,  block: 1,  startTime: '07:00', endTime: '07:40', type: 'class' },
-      { id: 2,  block: 2,  startTime: '07:40', endTime: '08:20', type: 'class' },
-      { id: 3,  block: 3,  startTime: '08:20', endTime: '09:00', type: 'class' },
-      { id: 4,  block: 4,  startTime: '09:00', endTime: '09:40', type: 'class' },
-      { id: 5,  block: 5,  startTime: '09:40', endTime: '10:00', type: 'class' },
-      { id: 6,  block: 6,  startTime: '10:00', endTime: '10:40', type: 'class' },
-      { id: 7,  block: 7,  startTime: '10:40', endTime: '11:20', type: 'class' },
-      { id: 8,  block: 8,  startTime: '11:20', endTime: '12:00', type: 'class' },
-      { id: 9,  block: 9,  startTime: '12:00', endTime: '12:40', type: 'class' },
-      { id: 10, block: 10, startTime: '12:40', endTime: '13:40', type: 'class' },
-    ],
-  });
-  console.log('Horas de clase creadas.');
+  // ── 22b. SCHEDULE TIME SLOTS (global catalog) ──
+  const timeSlotData = [
+    { startTime: '07:00', endTime: '07:40' },
+    { startTime: '07:40', endTime: '08:20' },
+    { startTime: '08:20', endTime: '09:00' },
+    { startTime: '09:00', endTime: '09:40' },
+    { startTime: '09:40', endTime: '10:20' },
+    { startTime: '10:20', endTime: '11:00' },
+    { startTime: '11:00', endTime: '11:40' },
+    { startTime: '11:40', endTime: '12:20' },
+    { startTime: '12:20', endTime: '13:00' },
+    { startTime: '13:00', endTime: '13:40' },
+  ];
+  await prisma.scheduleTimeSlot.createMany({ data: timeSlotData });
+  console.log('ScheduleTimeSlot creados.');
 
-  // ── 24. SCHEDULE SLOTS ──
-  const scheduleSlotData: { classHoursId: number; dayOfWeek: number }[] = [];
-  for (let day = 1; day <= 5; day++) {
-    for (let block = 1; block <= 10; block++) {
-      scheduleSlotData.push({ classHoursId: block, dayOfWeek: day });
-    }
+  // ── 24. TEACHER HOUR COSTS ──
+  // Global costPerHour records (latest one is used for all variado employees in preview)
+  const teacherHourCostData: { costPerHour: number }[] = [
+    { costPerHour: 12.5 },
+    { costPerHour: 15 },
+    { costPerHour: 18 },
+  ];
+  if (teacherHourCostData.length > 0) {
+    await prisma.teacherHourCost.createMany({ data: teacherHourCostData });
+    console.log(`TeacherHourCost creados (${teacherHourCostData.length}).`);
   }
-  await prisma.scheduleSlot.createMany({ data: scheduleSlotData });
-  console.log('Slots de horario creados (50).');
+
+  // ── 25. PAYROLL PERIODS + RECORDS (sample) ──
+  // Create one past quincena period with generated records for preview demo
+  const sampleExchange = await prisma.exchange.findFirst({ orderBy: { date: 'desc' } });
+  const latestTHC = await prisma.teacherHourCost.findFirst({ orderBy: { createdAt: 'desc' } });
+
+  // Get all teaching group schedules to calculate hours per teacher
+  const allTGsForPayroll = await prisma.teachingGroup.findMany({
+    where: { schoolYearId: 1, status: true },
+    include: { teachingGroupSchedules: true },
+  });
+  const hoursByTeacher = new Map<number, number>();
+  for (const tg of allTGsForPayroll) {
+    if (!tg.teachingGroupSchedules || tg.teachingGroupSchedules.length === 0) continue;
+    const existing = hoursByTeacher.get(tg.teacherId) || 0;
+    // Each teaching group contributes its schedule hours per week
+    // Quincena = ~2 weeks of school days
+    hoursByTeacher.set(tg.teacherId, existing + 2);
+  }
+
+  // Create PayrollPeriod for quincena 1 (past, to show as example)
+  const adminEmployees = await prisma.employee.findMany({ where: { type: 'fijo' } });
+  await prisma.payrollPeriod.create({
+    data: {
+      payrollHalf: 1,
+      schoolYearId: 1,
+      startDate: new Date('2026-09-01'),
+      endDate: new Date('2026-09-15'),
+    },
+  });
+
+  // Create PayrollRecords for fijo employees
+  const payrollRecordData: {
+    employeeId: number; payrollPeriodId: number; teacherHourCostId: number | null;
+    exchangeId: number; grossSalary: number;
+    paymentDate: Date | null;
+  }[] = [];
+
+  for (const emp of adminEmployees) {
+    payrollRecordData.push({
+      employeeId: emp.id,
+      payrollPeriodId: 1,
+      teacherHourCostId: null,
+      exchangeId: sampleExchange?.id ?? 1,
+      grossSalary: Number(emp.salary!) / 2,
+      paymentDate: null,
+    });
+  }
+
+  // Create PayrollRecords for variado employees
+  const variadoEmployees = await prisma.employee.findMany({ where: { type: 'variado' } });
+  for (const emp of variadoEmployees) {
+    const hours = hoursByTeacher.get(emp.id) || 4;
+    const costPerHour = latestTHC ? Number(latestTHC.costPerHour) : 15;
+    payrollRecordData.push({
+      employeeId: emp.id,
+      payrollPeriodId: 1,
+      teacherHourCostId: latestTHC?.id ?? null,
+      exchangeId: sampleExchange?.id ?? 1,
+      grossSalary: hours * costPerHour,
+      paymentDate: null,
+    });
+  }
+
+  if (payrollRecordData.length > 0) {
+    await prisma.payrollRecord.createMany({ data: payrollRecordData });
+    console.log(`PayrollRecords de ejemplo creados (${payrollRecordData.length}).`);
+  }
 
   // ── Sincronizar secuencias auto-increment ──
   const sequences = [
@@ -1395,8 +1470,8 @@ async function main() {
     'SchoolYear_id_seq', 'Period_id_seq', 'Section_id_seq',
     'StudentEnrollment_id_seq',
     'LevelSubject_id_seq', 'TeachingGroup_id_seq', 'StudentTeachingGroup_id_seq', 'EvaluationType_id_seq', 'Evaluation_id_seq', 'GradeRecord_id_seq', 'Fee_id_seq', 'StudentFee_id_seq', 'PaymentType_id_seq', 'PaymentMethod_id_seq', 'Exchange_id_seq',
-    'Payment_id_seq', 'School_id_seq', 'SchoolStudentHistory_id_seq',
-    'ClassHour_id_seq', 'ScheduleSlot_id_seq', 'TeachingGroupSchedule_id_seq',
+    'Payment_id_seq', 'School_id_seq', 'SchoolStudentHistory_id_seq', 'PayrollPeriod_id_seq', 'PayrollRecord_id_seq', 'TeacherHourCost_id_seq',
+    'ScheduleTimeSlot_id_seq',
   ];
   for (const seq of sequences) {
     const table = seq.replace('_id_seq', '');
@@ -1418,6 +1493,8 @@ async function main() {
   console.log(`  Usuarios staff (sin docentes): ${staffUserData.length}`);
   console.log(`  Escuelas: 1`);
   console.log(`  Historial escolar: ${historyData.length} registros`);
+  console.log(`  TeacherHourCost: ${teacherHourCostData.length}`);
+  console.log(`  PayrollRecords de ejemplo: ${payrollRecordData.length}`);
 }
 
 main()

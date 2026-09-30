@@ -1,14 +1,14 @@
-import { IsInt, IsOptional, IsString, ValidateNested, IsArray, Min, Max } from 'class-validator';
+import { IsNumber, IsOptional, IsString, ValidateNested, IsArray, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class GradeItemDTO {
-  @IsInt()
+  @IsNumber()
   studentId!: number;
 
-  @IsInt()
+  @IsNumber()
   evaluationId!: number;
 
-  @IsInt()
+  @IsNumber()
   @Min(0)
   @Max(20)
   score!: number;

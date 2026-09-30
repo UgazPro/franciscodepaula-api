@@ -14,11 +14,6 @@ import { CreateScheduleDTO, CreateCRPScheduleDTO, AssignAllCRPDTO } from './sche
 export class ScheduleController {
   constructor(private service: ScheduleService) {}
 
-  @Get('class-hours')
-  async getClassHours() {
-    return await this.service.getClassHours();
-  }
-
   @Get('teacher/:teacherId')
   async getTeacherSchedule(@Param('teacherId', ParseIntPipe) teacherId: number) {
     return await this.service.getTeacherSchedule(teacherId);
@@ -46,12 +41,12 @@ export class ScheduleController {
 
   @Post('crp')
   async assignCRPSchedule(@Body() data: CreateCRPScheduleDTO) {
-    return await this.service.assignCRPSchedule(data.groupName, data.scheduleSlotId, data.classroom);
+    return await this.service.assignCRPSchedule(data.groupName, data.dayOfWeek, data.hour, data.order, data.classroom);
   }
 
   @Post('crp/all')
   async assignAllCRPSchedule(@Body() data: AssignAllCRPDTO) {
-    return await this.service.assignAllCRPSchedule(data.scheduleSlotId, data.classroom);
+    return await this.service.assignAllCRPSchedule(data.dayOfWeek, data.hour, data.order, data.classroom);
   }
 
   @Delete(':id')

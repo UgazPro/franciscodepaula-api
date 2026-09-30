@@ -123,7 +123,7 @@ export class GradeAdjustmentService {
 
       const gradesByStudentEval = new Map<string, number | null>();
       for (const gr of gradeRecords) {
-        gradesByStudentEval.set(`${gr.studentId}-${gr.evaluationId}`, gr.score);
+        gradesByStudentEval.set(`${gr.studentId}-${gr.evaluationId}`, gr.score != null ? Number(gr.score) : null);
       }
 
       const existingAdjustments = await this.prisma.gradeAdjustment.findMany({
@@ -377,7 +377,7 @@ export class GradeAdjustmentService {
       const gradesByStudentEvalPeriod = new Map<string, number | null>();
       for (const gr of allGradeRecords) {
         const key = `${gr.studentId}-${gr.evaluationId}-${gr.evaluation.periodId}`;
-        gradesByStudentEvalPeriod.set(key, gr.score);
+        gradesByStudentEvalPeriod.set(key, gr.score != null ? Number(gr.score) : null);
       }
 
       const allAdjustments = await this.prisma.gradeAdjustment.findMany({
