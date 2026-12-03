@@ -40,6 +40,14 @@ export class GradeAdjustmentController {
     );
   }
 
+  @Get('boletin/estudiante')
+  async getBoletinEstudiante(
+    @Query('studentId', ParseIntPipe) studentId: number,
+    @Query('periodId', ParseIntPipe) periodId: number,
+  ) {
+    return await this.service.getBoletinEstudiante(studentId, periodId);
+  }
+
   @Get('boletin/definitivas')
   async getBoletinDefinitivas() {
     return await this.service.getBoletinDefinitivas();
